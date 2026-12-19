@@ -1,7 +1,7 @@
 #!/usr/bin/env roc-stable
 app [main!] {
 	cli: platform "https://github.com/roc-lang/basic-cli/releases/download/0.28.1/7brgwR8YUqfeGrkdfF1V4GPPN7DnP7ftqub9KcrTEZtr.tar.zst",
-	roc: "nightly-2026-11-25-d5a4f1e",
+	roc: "0.1.0",
 }
 
 import cli.Cmd
@@ -22,8 +22,8 @@ import src/Policy
 ##   4. the Zig sources: `zig fmt --check`, except generated and vendored
 ##      files, and the linker-input tool's tests.
 ##
-## `roc-stable` runs the scripts. Bare `roc`, the latest nightly, is what the
-## platform and its examples are tested with, by `blueprint run test`.
+## `roc-stable` runs the scripts. The platform and its examples are tested with
+## the same release, as `roc`, by `blueprint run test`.
 main! : List(OsStr) => Try({}, [Exit(I32)])
 main! = |args| {
 	if !args.is_empty() {

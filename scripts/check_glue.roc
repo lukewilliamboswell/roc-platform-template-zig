@@ -1,7 +1,7 @@
 #!/usr/bin/env roc-stable
 app [main!] {
 	cli: platform "https://github.com/roc-lang/basic-cli/releases/download/0.28.1/7brgwR8YUqfeGrkdfF1V4GPPN7DnP7ftqub9KcrTEZtr.tar.zst",
-	roc: "nightly-2026-11-25-d5a4f1e",
+	roc: "0.1.0",
 }
 
 import cli.Cmd
@@ -12,7 +12,7 @@ import cli.Stderr
 import cli.Stdout
 import src/Glue
 
-## Regenerate `src/roc_platform_abi.zig` with `roc glue` and the nightly `roc`
+## Regenerate `src/roc_platform_abi.zig` with `roc glue` and the Roc release
 ## on PATH, and compare it with the committed file, or replace it with
 ## `--update`. Run from the repository root; `gh` needs a login or `GH_TOKEN`.
 main! : List(OsStr) => Try({}, [Exit(I32)])
@@ -39,7 +39,7 @@ committed = "src/roc_platform_abi.zig"
 run! : [Check, Update] => Try({}, Str)
 run! = |action| {
 	version = capture!("roc", ["version"])?
-	tag = Glue.nightly_tag(version).map_err(|_| "roc is not a published nightly: ${version.trim()}")?
+	tag = Glue.release(version).map_err(|_| "roc is not a published release: ${version.trim()}")?
 	_ = Path.create_all!(Path.utf8(".zig-cache")).map_err(|_| "cannot create .zig-cache")?
 	work = Path.display(Env.create_temp_dir_in!(Path.utf8(".zig-cache"), "glue-").map_err(|_| "cannot create a work directory")?)
 	result = compare!(action, tag, work)
@@ -51,8 +51,8 @@ compare! : [Check, Update], Str, Str => Try({}, Str)
 compare! = |action, tag, work| {
 	name = Glue.source_name(tag)
 	archive = "${work}/${name}.tar.gz"
-	_ = capture!("gh", ["release", "download", tag, "--repo", "roc-lang/nightlies", "--pattern", "${name}.tar.gz", "--dir", work])?
-	published = capture!("gh", ["api", "repos/roc-lang/nightlies/releases/tags/${tag}", "--jq", ".assets[] | select(.name == \"${name}.tar.gz\") | .digest"])?
+	_ = capture!("gh", ["release", "download", tag, "--repo", "roc-lang/roc", "--pattern", "${name}.tar.gz", "--dir", work])?
+	published = capture!("gh", ["api", "repos/roc-lang/roc/releases/tags/${tag}", "--jq", ".assets[] | select(.name == \"${name}.tar.gz\") | .digest"])?
 	if !Glue.digest_matches(published, capture!("sha256sum", [archive])?) {
 		return Err("${name}.tar.gz does not match the digest its release publishes")
 	}

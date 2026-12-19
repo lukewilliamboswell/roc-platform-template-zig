@@ -10,13 +10,15 @@
 #     blueprint shell                  # the development environment
 #     blueprint update                 # refresh Blueprint.lock
 #
-# Two compilers are in play and are not interchangeable. `roc-stable` is the
-# nightly named below; it runs the scripts under scripts/. Bare `roc` is the
-# latest nightly, which the machine provides: the platform and its examples
-# name no compiler.
+# One Roc release, named by `roc_version`, builds and tests everything here.
+# The tasks run it as `roc-stable` for the scripts and as `roc` for the platform
+# and its examples. Nothing here uses a nightly: nightly.yml separately tests
+# the latest published platform with the latest one.
 app [config] { pf: platform "https://github.com/lukewilliamboswell/roc-blueprint/releases/download/0.15.0/5giAmGTfXJEHeG1gewGLv1fCGsF8cWowLJLkk7qij9di.tar.zst" }
 
 import pf.Recipes
+
+roc_version = "0.1.0"
 
 config = [
 	Name("roc-platform-template-zig"),
@@ -24,7 +26,7 @@ config = [
 	Environment(
 		"scripts",
 		[
-			Programs([Fetch("roc-stable", Recipes.roc_nightly("nightly-2026-11-25-d5a4f1e"))]),
+			Programs([Fetch("roc-stable", Recipes.roc_release(roc_version))]),
 			# Every bundle the scripts depend on, including dependencies of
 			# dependencies: `roc-stable deps scripts/check_all.roc` lists them.
 			RocPackages([
@@ -34,6 +36,7 @@ config = [
 			Expect(["git"]),
 		],
 	),
+	Environment("roc", [Programs([Fetch("roc", Recipes.roc_release(roc_version))])]),
 	Environment(
 		"dev",
 		[
@@ -42,6 +45,7 @@ config = [
 			# runtime/sources.json name the same version. The Zig-listed mirror
 			# serves the same checksum-locked archives as ziglang.org.
 			Programs([
+				Fetch("roc", Recipes.roc_release(roc_version)),
 				Fetch(
 					"zig",
 					|system| match system {
@@ -54,12 +58,13 @@ config = [
 					},
 				),
 			]),
-			Expect(["roc", "sha256sum", "tar", "gzip", "zip", "unzip", "gh"]),
+			Expect(["sha256sum", "tar", "gzip", "zip", "unzip", "gh"]),
 		],
 	),
 	Environment(
 		"docs",
 		[
+			Extend("roc"),
 			Programs([
 				Fetch(
 					"roc-docs",
@@ -69,7 +74,6 @@ config = [
 					},
 				),
 			]),
-			Expect(["roc"]),
 		],
 	),
 	# Compare the committed host bindings with what `roc` generates.
@@ -85,7 +89,7 @@ config = [
 	Task("build-release", [Use("dev"), Run(["zig", "build", "-Doptimize=ReleaseSafe"])]),
 	Task("test", [Use("dev"), Run(["zig", "build", "test"])]),
 	Task("bundle", [Use("dev"), Run(["roc-stable", "scripts/bundle.roc"])]),
-	Environment("release-test", [Programs([Fetch("release-package", release_package)]), Expect(["roc"])]),
+	Environment("release-test", [Extend("roc"), Programs([Fetch("release-package", release_package)])]),
 	Environment("release", [Extend("dev"), Programs([Fetch("release-package", release_package)])]),
 	Task("release-package", [Use("release"), Run(["release-package"])]),
 	Task("release-test", [Use("release-test"), Run(["release-package"])]),

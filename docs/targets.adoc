@@ -39,10 +39,13 @@ for the final link, as Zig generates them:
   export and hold none of their code. OpenBSD's loader uses the installed
   libraries instead.
 
+Roc 0.1.0 can build these executables, but OpenBSD kills them on CPUs with
+indirect branch tracking (Intel 11th generation Core and later). For those CPUs,
+build with a Roc nightly from 2026-12-10 or later.
+
 === Test on OpenBSD
 
-Build on x64 or arm64 Linux or macOS with the latest Roc nightly, which must be
-from 2026-12-10 or later. Download `roc-platform-template-zig-examples-VERSION.zip`
+Build on x64 or arm64 Linux or macOS. Download `roc-platform-template-zig-examples-VERSION.zip`
 from a
 https://github.com/lukewilliamboswell/roc-platform-template-zig/releases[platform release]
 that lists OpenBSD, unpack it, and run in the unpacked directory:

@@ -2,6 +2,7 @@ name: Release
 
 # A pull request runs every step with the version 0.0.1-dryrun and publishes
 # nothing. Dispatching from main with a version publishes the tested files.
+# Blueprint supplies the Roc release that builds and tests them.
 on:
   workflow_dispatch:
     inputs:
@@ -24,32 +25,21 @@ env:
   VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.version || '0.0.1-dryrun' }}
 
 jobs:
-  # The platform names no compiler. A release is built and tested with the
-  # latest nightly, resolved once here and installed by every job, so the
-  # bundle, its tests and the release notes all name one compiler.
-  resolve:
-    name: Resolve the latest Roc nightly
-    permissions:
-      contents: read
+  validate:
+    name: Validate the request
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    outputs:
-      nightly-tag: ${{ steps.nightly.outputs.tag }}
     steps:
       - name: Publish only from main
         if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
         run: |
           echo "Release from main"
           exit 1
-      - id: nightly
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: echo "tag=$(gh api repos/roc-lang/nightlies/releases/latest --jq .tag_name)" >> "$GITHUB_OUTPUT"
 
   # Build once; the native matrix tests these exact release files over loopback.
   build:
     name: Build and Bundle Platform
-    needs: resolve
+    needs: validate
     permissions:
       contents: read
     runs-on: ubuntu-24.04
@@ -58,9 +48,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: lukewilliamboswell/roc-automation/actions/setup-roc-nightly@c554614bc0fe370558c10845ba94e9ef355fe11e
-        with:
-          nightly-tag: ${{ needs.resolve.outputs.nightly-tag }}
       - uses: lukewilliamboswell/roc-automation/actions/setup-blueprint@c554614bc0fe370558c10845ba94e9ef355fe11e
         with:
           cache: "true"
@@ -72,7 +59,7 @@ jobs:
       - run: blueprint run fetch-link-inputs
       - run: blueprint run build-release
       - run: blueprint run check
-      # A new nightly can change the bindings the host is compiled against.
+      # Moving to another Roc release can change the bindings the host is compiled against.
       - run: blueprint run glue
         env:
           GH_TOKEN: ${{ github.token }}
@@ -108,7 +95,7 @@ jobs:
   # The same archive and bundle, unchanged, on every other release target.
   test-archive:
     name: Test Bundle (${{ matrix.os }})
-    needs: [resolve, build]
+    needs: [validate, build]
     permissions:
       contents: read
     runs-on: ${{ matrix.os }}
@@ -124,9 +111,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: lukewilliamboswell/roc-automation/actions/setup-roc-nightly@c554614bc0fe370558c10845ba94e9ef355fe11e
-        with:
-          nightly-tag: ${{ needs.resolve.outputs.nightly-tag }}
       - uses: lukewilliamboswell/roc-automation/actions/setup-blueprint@c554614bc0fe370558c10845ba94e9ef355fe11e
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -176,7 +160,7 @@ jobs:
 
   publish:
     name: Create GitHub Release
-    needs: [resolve, build, attest]
+    needs: [build, attest]
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     permissions:
@@ -193,7 +177,6 @@ jobs:
       - name: Verify the signatures
         env:
           GH_TOKEN: ${{ github.token }}
-          NIGHTLY: ${{ needs.resolve.outputs.nightly-tag }}
         run: |
           cd dist
           bundle=$(ls *.tar.zst)
@@ -227,7 +210,7 @@ jobs:
   required:
     name: Bundle required
     if: always()
-    needs: [resolve, build, test-archive]
+    needs: [validate, build, test-archive]
     runs-on: ubuntu-24.04
     steps:
       - env:
@@ -237,7 +220,7 @@ jobs:
   ci-required:
     name: CI required
     if: always()
-    needs: [resolve, build]
+    needs: [validate, build]
     runs-on: ubuntu-24.04
     steps:
       - env:

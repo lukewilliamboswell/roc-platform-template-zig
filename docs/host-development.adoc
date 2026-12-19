@@ -18,7 +18,7 @@ zig build native -Doptimize=ReleaseSafe
 
 == Regenerating Glue
 
-When the platform API changes (e.g. adding or modifying hosted functions in `platform/main.roc`), or a new nightly changes the generated code, regenerate the Zig glue with the latest nightly and a GitHub CLI login:
+When the platform API changes (e.g. adding or modifying hosted functions in `platform/main.roc`), or the repository moves to another Roc release, regenerate the Zig glue. This needs a GitHub CLI login:
 
 [source,sh]
 ----
