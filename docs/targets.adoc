@@ -9,6 +9,8 @@
 | x64win | `platform/targets/x64win/host.lib`
 | x64musl | `platform/targets/x64musl/libhost.a`
 | x64v1musl | `platform/targets/x64v1musl/libhost.a`
+| x64openbsd | `platform/targets/x64openbsd/libhost.a`
+| x64v1openbsd | `platform/targets/x64v1openbsd/libhost.a`
 | arm64mac | `platform/targets/arm64mac/libhost.a`
 | arm64musl | `platform/targets/arm64musl/libhost.a`
 | arm64v1musl | `platform/targets/arm64v1musl/libhost.a`
@@ -23,3 +25,88 @@ content-addressed release stream documented in
 xref:linker-inputs.adoc#publish-linker-inputs[Publish linker inputs]. Host archives continue to
 be built from the platform source in this checkout and are not release inputs.
 
+== OpenBSD
+
+OpenBSD support is experimental: the executables are cross-compiled and their
+format is checked, but they have not yet been run on OpenBSD.
+
+OpenBSD only lets libc make system calls, so executables link libc dynamically.
+The host is still a static library. `zig build` also writes these files for the
+final link:
+
+* `crt0.o`, the startup object, compiled from the OpenBSD sources Zig ships.
+* `libc.so` and `libpthread.so`, stubs that only list function names. OpenBSD's
+  loader uses the installed libraries instead.
+
+If a host change adds a call to another libc function, the link fails with an
+undefined symbol. Add the name to `src/openbsd_libc_stub.zig` or
+`src/openbsd_libpthread_stub.zig`, whichever library owns it on OpenBSD.
+
+=== Test on OpenBSD
+
+Build on x64 or arm64 Linux or macOS. Install Zig 0.17.0, Git and the latest Roc
+nightly; it must be from 2026-12-10 or later.
+
+[source,sh]
+----
+git clone --branch feat/openbsd-target https://github.com/lukewilliamboswell/roc-platform-template-zig
+cd roc-platform-template-zig
+zig build fetch-link-inputs
+zig build -Doptimize=ReleaseSafe
+mkdir -p openbsd-test
+for name in hello_world cli_args echo stderr exit; do
+    roc build --target=x64openbsd --output=openbsd-test/$name examples/$name/main.roc
+done
+tar czf openbsd-test.tar.gz openbsd-test
+----
+
+Use `--target=x64v1openbsd` if the OpenBSD machine's CPU predates AVX2.
+Copy `openbsd-test.tar.gz` to an amd64 OpenBSD machine and run:
+
+[source,sh]
+----
+tar xzf openbsd-test.tar.gz
+cd openbsd-test
+./hello_world
+./cli_args alpha beta
+echo Roc | ./echo
+./stderr 2>/dev/null
+./exit; echo "exit code $?"
+----
+
+The expected output is:
+
+[source,text]
+----
+Hello, World!
+Hello Roc!
+Args: alpha, beta
+Enter something and I'll echo it back:
+You entered: Roc
+This message goes to stdout
+You can redirect it with: roc run example.roc > out.txt
+This example exits with a non-zero exit code
+exit code 23
+----
+
+If a program fails, report its output with the output of these commands:
+
+[source,sh]
+----
+uname -a
+ldd ./hello_world
+readelf -d ./hello_world
+ktrace -i ./hello_world; kdump | tail -n 40
+----
+
+=== Add OpenBSD to another platform
+
+. Build the host with `.linkage = .static` and `bundle_compiler_rt = true`. A
+  shared library named `libhost.a` makes Roc report `missing host symbols`.
+. Do not add `crt0.o` or the stubs to the host library. Build them with
+  `openBsdStartup` and `openBsdStub` from `build.zig`, and place them beside
+  `libhost.a`.
+. List them in the platform header:
+  `x64openbsd: { inputs: ["crt0.o", "libhost.a", app, "libpthread.so", "libc.so"] }`.
+. Replace the names in the stubs with the ones your host uses. The linker
+  reports each missing name.

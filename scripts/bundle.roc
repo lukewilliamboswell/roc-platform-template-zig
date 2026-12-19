@@ -20,7 +20,7 @@ import src/Bundle
 ##
 ## The bundle holds the platform's Roc modules, each target's host library,
 ## the locked linker inputs for each target, their licenses and sources, and
-## the platform license. Its inventory, with every file's SHA-256, is written
+## the platform and OpenBSD startup licenses. Its inventory, with every file's SHA-256, is written
 ## to `.zig-cache/platform-bundle.json` for the release SBOM. The last line
 ## printed is `Created: <absolute path>`.
 main! : List(OsStr) => Try({}, [Exit(I32)])
@@ -59,7 +59,11 @@ run! = |output| {
 	for target in Bundle.bundle_targets {
 		host = Bundle.host_library(target)
 		$sources = $sources.append({ name: "targets/${target}/${host}", from: Path.join(cwd, "platform/targets/${target}/${host}") })
-		for item in names!(Path.join(tree, "targets/${Bundle.input_target(target)}"))? {
+		items = match Bundle.inputs_from(target) {
+			Built(files) => files
+			Locked(source) => names!(Path.join(tree, "targets/${source}"))?
+		}
+		for item in items {
 			$sources = $sources.append({ name: "targets/${target}/${item}", from: Path.join(cwd, "platform/targets/${target}/${item}") })
 		}
 	}
@@ -70,6 +74,7 @@ run! = |output| {
 	}
 	$sources = $sources.append({ name: "linker-inputs/dependency.json", from: Path.join(tree, "dependency.json") })
 	$sources = $sources.append({ name: "licenses/platform.txt", from: Path.join(cwd, "LICENSE") })
+	$sources = $sources.append({ name: "licenses/openbsd-csu.txt", from: Path.join(cwd, "licenses/openbsd-csu.txt") })
 	sources = $sources.sort_with(|a, b| Bundle.compare(a.name, b.name))
 
 	Path.create_all!(Path.join(cwd, ".zig-cache")).map_err(|_| "cannot create .zig-cache")?

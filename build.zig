@@ -8,6 +8,8 @@ const RocTarget = enum {
     x64win,
     x64musl,
     x64v1musl,
+    x64openbsd,
+    x64v1openbsd,
 
     // arm64 (aarch64) targets
     arm64mac,
@@ -24,6 +26,12 @@ const RocTarget = enum {
                 .cpu_model = .{ .explicit = &std.Target.x86.cpu.x86_64 },
                 .os_tag = .linux,
                 .abi = .musl,
+            },
+            .x64openbsd => .{ .cpu_arch = .x86_64, .os_tag = .openbsd },
+            .x64v1openbsd => .{
+                .cpu_arch = .x86_64,
+                .cpu_model = .{ .explicit = &std.Target.x86.cpu.x86_64 },
+                .os_tag = .openbsd,
             },
             .arm64mac => .{ .cpu_arch = .aarch64, .os_tag = .macos },
             .arm64musl => .{ .cpu_arch = .aarch64, .os_tag = .linux, .abi = .musl },
@@ -42,6 +50,8 @@ const RocTarget = enum {
             .x64win => "x64win",
             .x64musl => "x64musl",
             .x64v1musl => "x64v1musl",
+            .x64openbsd => "x64openbsd",
+            .x64v1openbsd => "x64v1openbsd",
             .arm64mac => "arm64mac",
             .arm64musl => "arm64musl",
             .arm64v1musl => "arm64v1musl",
@@ -70,6 +80,8 @@ const all_targets = [_]RocTarget{
     .x64win,
     .x64musl,
     .x64v1musl,
+    .x64openbsd,
+    .x64v1openbsd,
     .arm64mac,
     .arm64musl,
     .arm64v1musl,
@@ -112,6 +124,14 @@ pub fn build(b: *std.Build) void {
             host_lib.getEmittedBin(),
             b.pathJoin(&.{ "platform", "targets", roc_target.targetDir(), roc_target.libFilename() }),
         );
+
+        // OpenBSD links a startup object and libc stubs built here, not locked inputs.
+        if (target.result.os.tag == .openbsd) {
+            const dir = b.pathJoin(&.{ "platform", "targets", roc_target.targetDir() });
+            copy_all.addCopyFileToSource(openBsdStartup(b, target), b.pathJoin(&.{ dir, "crt0.o" }));
+            copy_all.addCopyFileToSource(openBsdStub(b, target, "c", "src/openbsd_libc_stub.zig"), b.pathJoin(&.{ dir, "libc.so" }));
+            copy_all.addCopyFileToSource(openBsdStub(b, target, "pthread", "src/openbsd_libpthread_stub.zig"), b.pathJoin(&.{ dir, "libpthread.so" }));
+        }
     }
 
     // Native step: build only for the current platform
@@ -241,4 +261,47 @@ fn buildHostLib(
     host_lib.bundle_compiler_rt = target.result.os.tag != .linux;
 
     return host_lib;
+}
+
+/// The `crt0.o` an OpenBSD executable starts from: `_start` and the
+/// `.note.openbsd.ident` the kernel requires, compiled from the OpenBSD
+/// sources Zig ships.
+fn openBsdStartup(b: *std.Build, target: std.Build.ResolvedTarget) std.Build.LazyPath {
+    const obj = b.addObject(.{
+        .name = "crt0",
+        .root_module = b.createModule(.{
+            .target = target,
+            .optimize = .small,
+            .strip = true,
+            .pic = true,
+            // For the OpenBSD libc headers the sources include.
+            .link_libc = true,
+            .stack_protector = false,
+        }),
+    });
+    const csu = std.Build.LazyPath.zig_lib.path(b, "libc/openbsd/lib/csu");
+    for ([_][]const u8{ "crt0.c", "crtbegin.c" }) |file| {
+        obj.root_module.addCSourceFile(.{ .file = csu.path(b, file), .flags = &.{"-w"} });
+    }
+    obj.root_module.addIncludePath(csu);
+    obj.root_module.addIncludePath(csu.path(b, "amd64"));
+    return obj.getEmittedBin();
+}
+
+/// A link-time stand-in for an OpenBSD system library. Its unversioned soname,
+/// `lib<name>.so`, makes ld.so load whichever version is installed.
+fn openBsdStub(b: *std.Build, target: std.Build.ResolvedTarget, name: []const u8, source: []const u8) std.Build.LazyPath {
+    const lib = b.addLibrary(.{
+        .name = name,
+        .linkage = .dynamic,
+        .root_module = b.createModule(.{
+            .root_source_file = b.path(source),
+            .target = target,
+            .optimize = .small,
+            .strip = true,
+            .pic = true,
+            .single_threaded = true,
+        }),
+    });
+    return lib.getEmittedBin();
 }
