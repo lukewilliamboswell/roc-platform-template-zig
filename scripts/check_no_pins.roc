@@ -1,7 +1,7 @@
 #!/usr/bin/env roc-stable
-# Vendored from lukewilliamboswell/roc-ray at fd0ab449521ea1d373f8b22db87f91d092712089/scripts/check_no_pins.roc.
+# Adapted from lukewilliamboswell/roc-ray at fd0ab449521ea1d373f8b22db87f91d092712089/scripts/check_no_pins.roc.
 app [main!] {
-	cli: platform "https://github.com/roc-lang/basic-cli/releases/download/0.25.0/CZsY7tYZwR3rj9kYbpaCfxki2yVAaRL8bBwMLvB2xkbA.tar.zst",
+	cli: platform "https://github.com/roc-lang/basic-cli/releases/download/0.28.1/7brgwR8YUqfeGrkdfF1V4GPPN7DnP7ftqub9KcrTEZtr.tar.zst",
 }
 
 import cli.Cmd
@@ -15,11 +15,11 @@ import src/Pins
 ## repository root.
 ##
 ## The platform, its examples and its tests carry no `roc` header field and are
-## tested with the latest nightly; the repository has no `.roc-version` and no
-## `.github/roc-nightly.json`. Every script under `scripts/` runs on
-## `roc-stable`, the nightly `Blueprint.roc` fetches: its first line is the
+## tested with the release `Blueprint.roc` names; the repository has no
+## `.roc-version` and no `.github/roc-nightly.json`. Every script under
+## `scripts/` runs on that release as `roc-stable`: its first line is the
 ## `roc-stable` shebang, and a `roc` field, where a script has one, names that
-## same nightly.
+## same release.
 ##
 ## It reads the files Git tracks or would add, and runs no compiler.
 main! : List(OsStr) => Try({}, [Exit(I32)])
@@ -38,7 +38,7 @@ run! : {} => Try({}, [ScriptFailed])
 run! = |{}| {
 	stable = match Pins.stable_tag(read!("Blueprint.roc")?) {
 		Ok(tag) => tag
-		Err(NoStableCompiler) => return fail!("Blueprint.roc does not fetch roc-stable with Recipes.roc_nightly(\"<tag>\")")
+		Err(NoStableCompiler) => return fail!("Blueprint.roc does not name the Roc release as roc_version = \"<version>\"")
 	}
 
 	listing = capture!("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"])?
@@ -48,7 +48,7 @@ run! = |{}| {
 	var $checked = 0.U64
 	for path in paths {
 		if Pins.is_retired_pin_file(path) and exists!(path) {
-			$problems = $problems.append("${path}: the platform and its applications use the latest nightly; remove this file")
+			$problems = $problems.append("${path}: Blueprint.roc names the compiler; remove this file")
 		}
 		if path.ends_with(".roc") and exists!(path) {
 			source = read!(path)?
@@ -59,7 +59,7 @@ run! = |{}| {
 						$problems = $problems.append("${path}: names roc \"${tag}\", but Blueprint.roc runs the scripts on roc-stable ${stable}")
 					}
 					Err(MalformedPin) => {
-						$problems = $problems.append("${path}: the roc header field must be one quoted nightly tag")
+						$problems = $problems.append("${path}: the roc header field must be one quoted release")
 					}
 					_ => {}
 				}
@@ -114,7 +114,7 @@ fail! = |message| {
 ## The standard output of a program that must exit 0.
 capture! : Str, List(Str) => Try(Str, [ScriptFailed])
 capture! = |program, args|
-	match Cmd.run!(Cmd.new_str(program).args_str(args)) {
+	match Cmd.run!(OsStr.from_str(program), args.map(OsStr.from_str)) {
 		Ok(output) =>
 			match output.status {
 				Exited(0) => Ok(Str.from_utf8_lossy(output.stdout_bytes))

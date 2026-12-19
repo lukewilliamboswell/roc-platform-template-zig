@@ -21,12 +21,14 @@ Use the https://lukewilliamboswell.github.io/roc-automation/documentation.html#w
 [source,sh]
 ----
 blueprint run check
+blueprint run glue
 blueprint run fetch-link-inputs
 blueprint run build-release
 blueprint run test-host
 blueprint run test-expects
 blueprint run release-test -- test-examples
 blueprint run release-test -- test-examples --update
+blueprint run link-openbsd
 blueprint run bundle -- --output-dir .zig-cache/release-platform
 blueprint run release-package -- build 0.0.1-dryrun --platform-bundle .zig-cache/release-platform
 blueprint run sbom
@@ -34,12 +36,15 @@ blueprint run release-test -- test-archive
 blueprint run docs
 ----
 
-Use fresh bundle and release output directories. `release-test` needs only the
-latest nightly as `roc`; it needs neither Zig nor Nix. The host and packaging
+Use fresh bundle and release output directories. `release-test` needs neither Zig nor Nix. The host and packaging
 tasks fetch Zig 0.17.0 on all five systems and expect archive tools on PATH. `zig build test` prepares the native host and uses the shared examples
 runner; run it inside `blueprint shell`.
 
-The platform and examples carry no compiler pin. `nightly.yml` tests the latest
-published platform against the latest nightly and maintains one tracking issue.
-Only repository scripts use `roc-stable`, pinned in Blueprint.roc. Update that
-tag and script headers together, then regenerate Blueprint.lock.
+Blueprint supplies Roc 0.1.0 to every task, locally and in CI. To move to
+another release, update `roc_version` in Blueprint.roc and the `roc` field of
+each script together, run `blueprint update` and `blueprint run glue -- --update`,
+then publish new xref:linker-inputs.adoc[linker inputs].
+
+`nightly.yml` tests the latest published platform against the latest Roc nightly
+and maintains one tracking issue. It gives Roc's developers early warning and
+does not block pull requests or releases.

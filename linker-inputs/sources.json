@@ -1,14 +1,16 @@
 {
   "schema": 1,
-  "version": "1.2.0",
+  "version": "1.3.0",
   "zig_version": "0.17.0",
   "runtime_sources": "../runtime/sources.json",
   "targets": {
     "linux": ["x64musl", "arm64musl"],
     "macos": ["x64mac", "arm64mac"],
-    "windows": ["x64win"]
+    "windows": ["x64win"],
+    "openbsd": ["x64openbsd"]
   },
   "macos_interface": "macos-interfaces/libSystem.json",
+  "openbsd_target": "x86_64-openbsd",
   "windows_target": "x86_64-windows-gnu",
   "windows_runtime": "msvc-runtime/UPSTREAM.json",
   "windows_runtime_target": "x86_64-windows-msvc"

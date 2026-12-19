@@ -1,16 +1,16 @@
-# Vendored from lukewilliamboswell/roc-ray at fd0ab449521ea1d373f8b22db87f91d092712089/scripts/src/Pins.roc.
+# Adapted from lukewilliamboswell/roc-ray at fd0ab449521ea1d373f8b22db87f91d092712089/scripts/src/Pins.roc.
 ## Pure parts of `scripts/check_no_pins.roc`: which compiler a Roc file names,
 ## read from its text without running one.
 ##
 ## The platform, its examples and its tests name no compiler; they are checked
-## with the latest nightly. Only the scripts under `scripts/` are written for
-## one compiler, `roc-stable`, the nightly `Blueprint.roc` fetches.
+## with the release `Blueprint.roc` names. The scripts under `scripts/` run on
+## the same release, as `roc-stable`.
 Pins := [].{
 
-	## The nightly tag that the text of `Blueprint.roc` fetches as `roc-stable`.
+	## The release that the text of `Blueprint.roc` names as `roc_version`.
 	stable_tag : Str -> Try(Str, [NoStableCompiler])
 	stable_tag = |blueprint|
-		match quoted_after(blueprint, "Fetch(\"roc-stable\", Recipes.roc_nightly(\"") {
+		match quoted_after(blueprint, "\nroc_version = \"") {
 			Ok(tag) => Ok(tag)
 			Err(Missing) => Err(NoStableCompiler)
 		}
@@ -30,7 +30,7 @@ Pins := [].{
 			_ => Err(MalformedPin)
 		}
 
-	## Whether a repository path is one the floating-nightly model retires:
+	## Whether a repository path is a compiler pin outside `Blueprint.roc`:
 	## a `.roc-version` file anywhere, or the old pin updater's settings.
 	is_retired_pin_file : Str -> Bool
 	is_retired_pin_file = |path|
@@ -143,9 +143,9 @@ example = "app [Model, program] { rr: platform \"../../platform/main.roc\" }\n\n
 platform_header : Str
 platform_header = "## The platform.\n## app [Model, program] { roc: \"nightly-2026-01-01-0000000\" }\nplatform \"\"\n\trequires {\n\t\t[Model : model] for program : App.Program(model)\n\t}\n\texposes [App]\n\tpackages {\n\t\thttp: \"https://example.com/http.tar.zst\",\n\t\troc: \"nightly-2026-10-09-258ab27\",\n\t}\n\tprovides { init!: \"init\" }\n"
 
-expect Pins.stable_tag("\t\tPrograms([Fetch(\"roc-stable\", Recipes.roc_nightly(\"nightly-2026-10-09-258ab27\"))]),\n") == Ok("nightly-2026-10-09-258ab27")
-expect Pins.stable_tag("# `roc-stable` is fetched below\n") == Err(NoStableCompiler)
-expect Pins.stable_tag("Fetch(\"roc-stable\", Recipes.roc_nightly(\"\"))") == Err(NoStableCompiler)
+expect Pins.stable_tag("import pf.Recipes\n\nroc_version = \"0.1.0\"\n\nconfig = []\n") == Ok("0.1.0")
+expect Pins.stable_tag("# roc_version = \"0.1.0\"\n") == Err(NoStableCompiler)
+expect Pins.stable_tag("\nroc_version = \"\"\n") == Err(NoStableCompiler)
 expect Pins.roc_pin(script) == Ok("nightly-2026-10-09-258ab27")
 expect Pins.roc_pin(example) == Err(NoPin)
 expect Pins.roc_pin("app [Model, program] { roc: \"nightly-1\", rr: platform \"../../platform/main.roc\" }\n") == Ok("nightly-1")

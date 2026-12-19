@@ -391,10 +391,11 @@ fn fetch(arena: Allocator, io: Io, environ: *const std.process.Environ.Map) !voi
 }
 
 const mappings = [_][2][]const u8{
-    .{ "x64musl", "x64musl" },     .{ "x64v1musl", "x64musl" },
-    .{ "arm64musl", "arm64musl" }, .{ "arm64v1musl", "arm64musl" },
-    .{ "x64mac", "x64mac" },       .{ "arm64mac", "arm64mac" },
-    .{ "x64win", "x64win" },
+    .{ "x64musl", "x64musl" },         .{ "x64v1musl", "x64musl" },
+    .{ "arm64musl", "arm64musl" },     .{ "arm64v1musl", "arm64musl" },
+    .{ "x64mac", "x64mac" },           .{ "arm64mac", "arm64mac" },
+    .{ "x64win", "x64win" },           .{ "x64openbsd", "x64openbsd" },
+    .{ "x64v1openbsd", "x64openbsd" },
 };
 
 fn stage(arena: Allocator, io: Io) !void {

@@ -5,9 +5,9 @@ name: Nightly compatibility
 # release's roc-platform-template-zig-examples-<version>.zip, and on every
 # runner checks, builds and runs each archived example against the published
 # bundle, comparing its output with the archive's spec.json. One tracking
-# issue records a failure and the next pass closes it. It changes nothing in
-# this repository: a failure means the released platform needs a patch release.
-#
+# issue records a failure and the next pass closes it. This is early warning for
+# Roc's developers: the platform is built and released with the Roc release in
+# Blueprint.roc, so a failure here blocks neither pull requests nor releases.
 on:
   schedule:
     - cron: '23 14 * * *'
@@ -29,7 +29,7 @@ jobs:
     permissions:
       contents: read
       issues: write
-    uses: lukewilliamboswell/roc-automation/.github/workflows/nightly-compatibility.yml@acc5efdcd929b38e665cd3ae6e694d1c4887f9c7
+    uses: lukewilliamboswell/roc-automation/.github/workflows/nightly-compatibility.yml@c554614bc0fe370558c10845ba94e9ef355fe11e
     with:
       nightly-tag: ${{ inputs.nightly-tag || '' }}
       release-tag: ${{ inputs.release-tag || '' }}

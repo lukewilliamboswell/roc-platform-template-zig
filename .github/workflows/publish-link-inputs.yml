@@ -13,7 +13,7 @@ jobs:
     timeout-minutes: 180
     permissions: {actions: write, attestations: read, contents: write, pull-requests: read}
     steps:
-      - uses: lukewilliamboswell/roc-automation/actions/publish-build-inputs@86da266d92548efca10d67361fe1a2ec3436b72a
+      - uses: lukewilliamboswell/roc-automation/actions/publish-build-inputs@c554614bc0fe370558c10845ba94e9ef355fe11e
         env: {GH_TOKEN: '${{ github.token }}'}
         with:
           pull-request: ${{ inputs.pull-request }}
