@@ -12,6 +12,7 @@ import cli.Path
 import cli.Stderr
 import cli.Stdout
 import src/Bundle
+import src/LinkInputs
 import src/Sbom
 main! : List(OsStr) => Try({}, [Exit(I32)])
 main! = |args| {
@@ -59,7 +60,7 @@ sbom! = |cwd, inventory, destination| {
 	input_digests = sha256!(tree, input_names)?
 	commit = capture!(["git", "rev-parse", "HEAD"], cwd)?.trim()
 	epoch = capture!(["git", "show", "-s", "--format=%ct", "HEAD"], cwd)?.trim()
-	created = capture!(["date", "-u", "-d", "@${epoch}", "+%Y-%m-%dT%H:%M:%SZ"], cwd)?.trim()
+	created = LinkInputs.utc(I64.from_str(epoch).map_err(|_| "git printed an invalid commit time: ${epoch}")?)
 	zig = capture!(["zig", "version"], cwd)?.trim()
 	roc = capture!(["roc", "version"], cwd)?.trim().drop_prefix("Roc compiler version ")
 	document = Sbom.sbom({

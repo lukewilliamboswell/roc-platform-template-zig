@@ -29,7 +29,7 @@ jobs:
     permissions:
       contents: read
       issues: write
-    uses: lukewilliamboswell/roc-automation/.github/workflows/nightly-compatibility.yml@acc5efdcd929b38e665cd3ae6e694d1c4887f9c7
+    uses: lukewilliamboswell/roc-automation/.github/workflows/nightly-compatibility.yml@c554614bc0fe370558c10845ba94e9ef355fe11e
     with:
       nightly-tag: ${{ inputs.nightly-tag || '' }}
       release-tag: ${{ inputs.release-tag || '' }}

@@ -14,7 +14,7 @@
 # nightly named below; it runs the scripts under scripts/. Bare `roc` is the
 # latest nightly, which the machine provides: the platform and its examples
 # name no compiler.
-app [config] { pf: platform "https://github.com/lukewilliamboswell/roc-blueprint/releases/download/0.15.0-rc.1/FwWWY6PczB7QsUoWKgaLTuBGGajLjfA4MhaLD36sJxrN.tar.zst" }
+app [config] { pf: platform "https://github.com/lukewilliamboswell/roc-blueprint/releases/download/0.15.0/5giAmGTfXJEHeG1gewGLv1fCGsF8cWowLJLkk7qij9di.tar.zst" }
 
 import pf.Recipes
 
@@ -65,13 +65,15 @@ config = [
 					"roc-docs",
 					|system| match system {
 						"x86_64-darwin" | "x86_64-windows" => Unavailable
-						_ => Recipes.file("https://github.com/lukewilliamboswell/roc-automation/releases/download/tools-0.11.1/roc-docs-{system}")(system)
+						_ => Recipes.file("https://github.com/lukewilliamboswell/roc-automation/releases/download/tools-0.14.0/roc-docs-{system}")(system)
 					},
 				),
 			]),
 			Expect(["roc"]),
 		],
 	),
+	# Compare the committed host bindings with what `roc` generates.
+	Task("glue", [Use("dev"), Run(["roc-stable", "scripts/check_glue.roc"])]),
 	Task("docs", [Use("docs"), Run(["roc-docs", "build", "--workspace", ".", "--pdf-filename", "roc-platform-template-zig.pdf", "--site-url", "https://lukewilliamboswell.github.io/roc-platform-template-zig/", "--api-entrypoint", "platform/main.roc"])]),
 	Task("docs-manual", [Use("docs"), Run(["roc-docs", "build", "--workspace", ".", "--pdf-filename", "roc-platform-template-zig.pdf", "--site-url", "https://lukewilliamboswell.github.io/roc-platform-template-zig/"])]),
 	Shell("default", [Use("dev")]),
@@ -87,6 +89,8 @@ config = [
 	Environment("release", [Extend("dev"), Programs([Fetch("release-package", release_package)])]),
 	Task("release-package", [Use("release"), Run(["release-package"])]),
 	Task("release-test", [Use("release-test"), Run(["release-package"])]),
+	# OpenBSD has no runner, so its link is all that CI checks.
+	Task("link-openbsd", [Use("release-test"), Run(["roc", "build", "--target=x64openbsd", "--output=.zig-cache/hello-openbsd", "examples/hello_world/main.roc"])]),
 	Task("sbom", [Use("dev"), Run(["roc-stable", "scripts/sbom.roc"])]),
 	Task("test-expects", [Use("dev"), Run(["roc-stable", "scripts/test_expects.roc"])]),
 	Task("test-host", [Use("dev"), Run(["zig", "build", "test-host", "-Doptimize=ReleaseSafe"])]),
@@ -97,4 +101,4 @@ config = [
 	Task("link-input-tests", [Use("scripts"), Run(["roc-stable", "test", "scripts/src/LinkInputs.roc"])]),
 ]
 
-release_package = Recipes.file("https://github.com/lukewilliamboswell/roc-automation/releases/download/tools-0.11.1/release-package-{system}")
+release_package = Recipes.file("https://github.com/lukewilliamboswell/roc-automation/releases/download/tools-0.14.0/release-package-{system}")

@@ -7,19 +7,15 @@ Bundle := [].{
 	bundle_targets = ["x64mac", "arm64mac", "x64win", "x64musl", "x64v1musl", "x64openbsd", "x64v1openbsd", "arm64musl", "arm64v1musl"]
 
 	## The linker-input target a bundle target takes its files from: the
-	## baseline musl targets share their musl inputs.
+	## baseline targets share the inputs of the targets they are baselines of.
 	input_target : Str -> Str
 	input_target = |target|
 		match target {
 			"x64v1musl" => "x64musl"
+			"x64v1openbsd" => "x64openbsd"
 			"arm64v1musl" => "arm64musl"
 			_ => target
 		}
-
-	## Where a target's other linker inputs come from: the locked linker inputs,
-	## or, for OpenBSD, the named files `zig build` writes beside the host library.
-	inputs_from : Str -> [Built(List(Str)), Locked(Str)]
-	inputs_from = |target| if (target.ends_with("openbsd")) Built(["crt0.o", "libc.so", "libpthread.so"]) else Locked(Bundle.input_target(target))
 
 	## The host library `zig build` writes for a target.
 	host_library : Str -> Str
@@ -132,9 +128,7 @@ expect Bundle.resolve("/r/.zig-cache/platform-bundle-x", "../../Abc.tar.zst") ==
 expect Bundle.resolve("/r/s", "/out/Abc.tar.zst") == "/out/Abc.tar.zst"
 expect Bundle.parent("/r/Abc.tar.zst") == "/r"
 expect Bundle.file_name("D:\\a\\dist\\x.zip") == "x.zip" and Bundle.file_name("dist/x.zip") == "x.zip"
-expect Bundle.input_target("x64v1musl") == "x64musl" and Bundle.input_target("x64win") == "x64win"
-expect Bundle.inputs_from("x64v1openbsd") == Built(["crt0.o", "libc.so", "libpthread.so"])
-expect Bundle.inputs_from("x64v1musl") == Locked("x64musl")
+expect Bundle.input_target("x64v1musl") == "x64musl" and Bundle.input_target("x64v1openbsd") == "x64openbsd" and Bundle.input_target("x64win") == "x64win"
 expect Bundle.host_library("x64win") == "host.lib" and Bundle.host_library("arm64mac") == "libhost.a"
 expect Bundle.parse_sums("aa  one\nbb  two\n", ["one", "two"]) == Ok(["aa", "bb"])
 expect Bundle.parse_sums("aa  one\n", ["one", "two"]).is_err()

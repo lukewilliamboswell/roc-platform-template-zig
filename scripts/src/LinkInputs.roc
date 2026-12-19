@@ -65,8 +65,13 @@ LinkInputs := [].{
 	windows_files : List(Str)
 	windows_files = [windows_runtime].concat(windows_imports)
 
+	## The OpenBSD inputs, in link order: the startup object, then stubs that
+	## only name the installed system libraries and what they export.
+	openbsd_files : List(Str)
+	openbsd_files = ["crt0.o", "libpthread.so", "libc.so"]
+
 	release_targets : List(Str)
-	release_targets = ["x64mac", "arm64mac", "x64win", "x64musl", "x64v1musl", "arm64musl", "arm64v1musl"]
+	release_targets = ["x64mac", "arm64mac", "x64win", "x64musl", "x64v1musl", "x64openbsd", "x64v1openbsd", "arm64musl", "arm64v1musl"]
 
 	## The committed files whose git blobs identify the producer of a release.
 	producer_inputs : List(Str)
@@ -81,6 +86,7 @@ LinkInputs := [].{
 		"linker-inputs/msvc-runtime/initializers.zig",
 		"linker-inputs/msvc-runtime/tls.zig",
 		"linker-inputs/msvc-runtime/LICENSE.roc.txt",
+		"linker-inputs/openbsd/LICENSE.csu.txt",
 		"runtime/sources.json",
 		"runtime/smoke.c",
 		"platform/main.roc",
@@ -158,10 +164,24 @@ LinkInputs := [].{
 	## The import libraries named by the `lld-link` invocation that `zig cc -v`
 	## printed for a Windows target, as absolute paths, in the order of `names`.
 	windows_link_inputs : Str, List(Str), Str -> Try(List({ name : Str, path : Str }), Str)
-	windows_link_inputs = |trace, names, work| {
+	windows_link_inputs = |trace, names, work| named_link_inputs(trace, "lld-link ", "Windows", names, work)
+
+	## The OpenBSD inputs named by the final `ld.lld` invocation `zig cc -v`
+	## printed. Zig links its stubs with `ld.lld` too, each naming only itself.
+	openbsd_link_inputs : Str, List(Str), Str -> Try(List({ name : Str, path : Str }), Str)
+	openbsd_link_inputs = |trace, names, work| {
+		executables = lines_of(trace).keep_if(|line| line.starts_with("ld.lld ") and line.contains(" /usr/libexec/ld.so "))
+		match executables {
+			[only] => named_link_inputs(only, "ld.lld ", "OpenBSD", names, work)
+			_ => Err("Expected exactly one OpenBSD executable link:\n${trace}")
+		}
+	}
+
+	named_link_inputs : Str, Str, Str, List(Str), Str -> Try(List({ name : Str, path : Str }), Str)
+	named_link_inputs = |trace, linker, system, names, work| {
 		var $found = []
 		for line in lines_of(trace) {
-			if line.starts_with("lld-link ") {
+			if line.starts_with(linker) {
 				for token in shell_split(line)? {
 					normalized = token.replace_each("\\", "/")
 					for name in names {
@@ -174,7 +194,7 @@ LinkInputs := [].{
 		}
 		missing = JsonValue.sort(names.keep_if(|name| !$found.any(|input| input.name == name)))
 		if !missing.is_empty() {
-			return Err("Incomplete Windows linker inputs: ${Str.join_with(missing, ", ")}")
+			return Err("Incomplete ${system} linker inputs: ${Str.join_with(missing, ", ")}")
 		}
 		Ok(names.map(|name| $found.find_first(|input| input.name == name) ?? { name, path: "" }))
 	}
@@ -659,6 +679,12 @@ expect LinkInputs.runtime_link_inputs("${trace}${trace}", "/w/zc").is_err()
 
 expect LinkInputs.windows_link_inputs("noise\nlld-link -OUT:p.exe zc/o/1/kernel32.lib 'zc/o/2 x/ntdll.lib' /abs/user32.lib\n", ["ntdll.lib", "kernel32.lib", "user32.lib"], "/w") == Ok([{ name: "ntdll.lib", path: "/w/zc/o/2 x/ntdll.lib" }, { name: "kernel32.lib", path: "/w/zc/o/1/kernel32.lib" }, { name: "user32.lib", path: "/abs/user32.lib" }])
 expect LinkInputs.windows_link_inputs("lld-link zc/o/1/kernel32.lib\n", ["ntdll.lib", "kernel32.lib", "advapi32.lib"], "/w") == Err("Incomplete Windows linker inputs: advapi32.lib, ntdll.lib")
+
+openbsd_trace = "ld.lld -shared -o /c/o/1/libc.so -soname libc.so /c/o/2/c.o\nld.lld -dynamic-linker /usr/libexec/ld.so -o p /c/o/3/crt0.o /c/o/1/libpthread.so /c/o/1/libc.so\n"
+
+expect LinkInputs.openbsd_link_inputs(openbsd_trace, LinkInputs.openbsd_files, "/w") == Ok([{ name: "crt0.o", path: "/c/o/3/crt0.o" }, { name: "libpthread.so", path: "/c/o/1/libpthread.so" }, { name: "libc.so", path: "/c/o/1/libc.so" }])
+expect LinkInputs.openbsd_link_inputs(openbsd_trace, ["libm.so"], "/w") == Err("Incomplete OpenBSD linker inputs: libm.so")
+expect LinkInputs.openbsd_link_inputs("ld.lld -shared -o libc.so\n", LinkInputs.openbsd_files, "/w").is_err()
 
 nm_listing = "\nhost.o:\n                 U _malloc\n                 U _roc_main\n                 U _helper\n0000000000000010 T _helper\n0000000000000020 T _roc_entry\n                 U _free\n"
 

@@ -21,12 +21,14 @@ Use the https://lukewilliamboswell.github.io/roc-automation/documentation.html#w
 [source,sh]
 ----
 blueprint run check
+blueprint run glue
 blueprint run fetch-link-inputs
 blueprint run build-release
 blueprint run test-host
 blueprint run test-expects
 blueprint run release-test -- test-examples
 blueprint run release-test -- test-examples --update
+blueprint run link-openbsd
 blueprint run bundle -- --output-dir .zig-cache/release-platform
 blueprint run release-package -- build 0.0.1-dryrun --platform-bundle .zig-cache/release-platform
 blueprint run sbom

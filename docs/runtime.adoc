@@ -6,7 +6,7 @@ archives remain products of the current platform source and are deliberately
 excluded.
 
 The release archive is deterministic and includes Linux musl/Zig runtime files,
-the x86-64 Windows inputs described below, and a project-authored dual-arch
+the x86-64 Windows and OpenBSD inputs described below, and a project-authored dual-arch
 TAPI v4 `libSystem.tbd`. The latter is generated only from the reviewed catalog;
 the build does not read an Apple SDK.
 
@@ -27,6 +27,16 @@ libraries. The archive supplies both kinds of input that needs:
 The producer then links the host of this checkout against exactly those files,
 with `/nodefaultlib` and no `/entry`, so a missing symbol stops the build before
 anything is released.
+
+
+== OpenBSD inputs
+
+The archive holds the `crt0.o`, `libpthread.so` and `libc.so` that Zig generates
+for `x86_64-openbsd`, with debug information removed because it records build
+paths. The two libraries are stubs: they list exported names and hold none of
+OpenBSD's code. The producer links the host of this checkout against exactly
+those files. The notices for `crt0.o` are in
+https://github.com/lukewilliamboswell/roc-platform-template-zig/tree/main/linker-inputs/openbsd/LICENSE.csu.txt[`LICENSE.csu.txt`].
 
 
 == Linux runtime

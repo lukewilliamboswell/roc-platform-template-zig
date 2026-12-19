@@ -288,11 +288,14 @@ build_inputs! = |root, output, work, sources, runtime_sources, catalog, stub| {
 	nm = JsonValue.get_text(JsonValue.get(runtime_sources, "objcopy")?, "command")?.replace_each("objcopy", "nm")
 	audit_macos!(root, zig, work, nm, LinkInputs.macos_symbols(catalog)?)?
 	$payload = $payload.concat(windows_files!(root, zig, work)?)
+	objcopy = JsonValue.get_text(JsonValue.get(runtime_sources, "objcopy")?, "command")?
+	$payload = $payload.concat(openbsd_files!(root, zig, objcopy, work)?)
 
 	msvc = "${root}/linker-inputs/msvc-runtime"
 	macos = "${root}/linker-inputs/macos-interfaces"
 	$payload = $payload.concat([
 		{ name: "licenses/mingw-w64.txt", bytes: read_bytes!("${directory_of(zig)}/lib/libc/mingw/COPYING")? },
+		{ name: "licenses/openbsd-csu.txt", bytes: read_bytes!("${root}/linker-inputs/openbsd/LICENSE.csu.txt")? },
 		{ name: "licenses/roc.txt", bytes: read_bytes!("${msvc}/LICENSE.roc.txt")? },
 		{ name: "sources/msvc-runtime-UPSTREAM.json", bytes: read_bytes!("${msvc}/UPSTREAM.json")? },
 		{ name: "targets/x64mac/libSystem.tbd", bytes: Str.to_utf8(stub) },
@@ -428,6 +431,36 @@ check_windows_link! = |root, zig, work, environment, files| {
 	_ = exec!(loud(tool(zig, ["cc", "-target", "x86_64-windows-msvc", "-O2", "-g0", "-nostdinc", "-c", "-x", "c", "-", "-o", "app.obj"], link).envs(environment).stdin(Bytes(Str.to_utf8("int roc_main(void) { return 0; }\n")))), "zig cc app.obj")?
 	_ = exec!(loud(tool(zig, ["lld-link", "/nodefaultlib", "/subsystem:console", "/machine:x64", "/opt:ref", "/out:probe.exe", "/wholearchive:host.lib", "app.obj"].concat(LinkInputs.windows_files), link).envs(environment)), "zig lld-link")?
 	Ok({})
+}
+
+## The startup object and system-library stubs Zig generates for OpenBSD, and
+## a link of the template host with nothing else. OpenBSD only lets libc make
+## system calls, so executables link the installed libraries dynamically; the
+## stubs' unversioned names let ld.so load whichever version is installed.
+openbsd_files! : Str, Str, Str, Str => Try(List({ name : Str, bytes : List(U8) }), Str)
+openbsd_files! = |root, zig, objcopy, work| {
+	target_work = "${work}/openbsd"
+	create_all!(target_work)?
+	environment = [("ZIG_GLOBAL_CACHE_DIR", "${target_work}/cache"), ("ZIG_LOCAL_CACHE_DIR", "${target_work}/local")]
+	say!("Generating the OpenBSD startup object and library stubs")?
+	ran = exec!(
+		tool(zig, ["cc", "-target", "x86_64-openbsd", "-mcpu=baseline", "-O2", "-g0", "-x", "c", "-", "-o", "${target_work}/probe", "-lpthread", "-v"], work).envs(environment).stdin(Bytes(Str.to_utf8(probe_main))),
+		"zig cc for x86_64-openbsd",
+	)?
+	found = LinkInputs.openbsd_link_inputs(Str.from_utf8_lossy(ran.stderr), LinkInputs.openbsd_files, work)?
+	link = "${target_work}/link"
+	create_all!(link)?
+	var $files = []
+	for input in found {
+		# Zig's debug information holds cache and toolchain paths.
+		_ = exec!(tool(objcopy, ["--strip-debug", input.path, "${link}/${input.name}"], work), "${objcopy} ${input.name}")?
+		$files = $files.append({ name: "targets/x64openbsd/${input.name}", bytes: read_bytes!("${link}/${input.name}")? })
+	}
+	say!("Checking the OpenBSD link")?
+	_ = exec!(loud(tool(zig, ["build-lib", "${root}/src/host.zig", "-target", "x86_64-openbsd", "-O", "ReleaseSafe", "-fPIC", "-lc", "-fcompiler-rt", "-femit-bin=libhost.a"], link).envs(environment)), "zig build-lib for x86_64-openbsd")?
+	_ = exec!(loud(tool(zig, ["cc", "-target", "x86_64-openbsd", "-O2", "-g0", "-fPIC", "-c", "-x", "c", "-", "-o", "app.o"], link).envs(environment).stdin(Bytes(Str.to_utf8("int roc_main(void) { return 0; }\n")))), "zig cc app.o")?
+	_ = exec!(loud(tool(zig, ["ld.lld", "-nostdlib", "-pie", "-z", "text", "-z", "now", "--no-undefined", "-dynamic-linker", "/usr/libexec/ld.so", "-o", "probe", "crt0.o", "libhost.a", "app.o"].concat(LinkInputs.openbsd_files.drop_first(1)), link).envs(environment)), "zig ld.lld for x86_64-openbsd")?
+	Ok($files)
 }
 
 # ---------------------------------------------------------------- release

@@ -17,11 +17,10 @@ concurrency:
   group: ${{ github.event_name == 'workflow_dispatch' && format('release-{0}', github.repository) || format('release-validate-{0}', github.ref) }}
   cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
-permissions:
-  contents: read
+permissions: {}
 
 env:
-  RP_AUTOMATION: lukewilliamboswell/roc-automation@86da266d92548efca10d67361fe1a2ec3436b72a
+  RP_AUTOMATION: lukewilliamboswell/roc-automation@c554614bc0fe370558c10845ba94e9ef355fe11e
   VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.version || '0.0.1-dryrun' }}
 
 jobs:
@@ -30,6 +29,8 @@ jobs:
   # bundle, its tests and the release notes all name one compiler.
   resolve:
     name: Resolve the latest Roc nightly
+    permissions:
+      contents: read
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -49,17 +50,18 @@ jobs:
   build:
     name: Build and Bundle Platform
     needs: resolve
+    permissions:
+      contents: read
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: roc-lang/setup-roc@dd81390553b0a1236aedb61cdd4c0ed7cf7eaec4
+      - uses: lukewilliamboswell/roc-automation/actions/setup-roc-nightly@c554614bc0fe370558c10845ba94e9ef355fe11e
         with:
-          version: nightly
           nightly-tag: ${{ needs.resolve.outputs.nightly-tag }}
-      - uses: lukewilliamboswell/roc-automation/actions/setup-blueprint@2b0ffc9c556f465759ca81055bb819c7e15624eb
+      - uses: lukewilliamboswell/roc-automation/actions/setup-blueprint@c554614bc0fe370558c10845ba94e9ef355fe11e
         with:
           cache: "true"
           cache-workload: dev
@@ -70,9 +72,14 @@ jobs:
       - run: blueprint run fetch-link-inputs
       - run: blueprint run build-release
       - run: blueprint run check
+      # A new nightly can change the bindings the host is compiled against.
+      - run: blueprint run glue
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: blueprint run test-host
       - run: blueprint run test-expects
       - run: blueprint run release-test -- test-examples
+      - run: blueprint run link-openbsd
       - run: blueprint run bundle -- --output-dir .zig-cache/release-platform
       - run: blueprint run release-package -- build "$VERSION" --platform-bundle .zig-cache/release-platform
       - run: blueprint run sbom
@@ -102,6 +109,8 @@ jobs:
   test-archive:
     name: Test Bundle (${{ matrix.os }})
     needs: [resolve, build]
+    permissions:
+      contents: read
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
@@ -115,11 +124,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: roc-lang/setup-roc@dd81390553b0a1236aedb61cdd4c0ed7cf7eaec4
+      - uses: lukewilliamboswell/roc-automation/actions/setup-roc-nightly@c554614bc0fe370558c10845ba94e9ef355fe11e
         with:
-          version: nightly
           nightly-tag: ${{ needs.resolve.outputs.nightly-tag }}
-      - uses: lukewilliamboswell/roc-automation/actions/setup-blueprint@2b0ffc9c556f465759ca81055bb819c7e15624eb
+      - uses: lukewilliamboswell/roc-automation/actions/setup-blueprint@c554614bc0fe370558c10845ba94e9ef355fe11e
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release
@@ -194,7 +202,7 @@ jobs:
             gh attestation verify "$bundle" --repo "$GITHUB_REPOSITORY" --bundle "platform-$kind.sigstore.json" \
               --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" --source-digest "$GITHUB_SHA" --source-ref refs/heads/main $extra
           done
-      - uses: lukewilliamboswell/roc-automation/actions/publish-release@86da266d92548efca10d67361fe1a2ec3436b72a
+      - uses: lukewilliamboswell/roc-automation/actions/publish-release@c554614bc0fe370558c10845ba94e9ef355fe11e
         with:
           version: ${{ env.VERSION }}
           prerelease: "false"
