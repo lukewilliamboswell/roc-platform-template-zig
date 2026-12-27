@@ -2,22 +2,22 @@
   "schema_version": 1,
   "kind": "roc-zig-link-inputs",
   "repository": "lukewilliamboswell/roc-platform-template-zig",
-  "release": "link-inputs-sha256-e34bf7adc844edc317ae65fb5d90b2e796420d7a62cbb2b0618b988640a48b19",
+  "release": "link-inputs-sha256-e603f659ab80c5e6b31d1d13882a6239bf10a446ded97fddd4d34b849323fbbd",
   "manifest": {
     "asset": "build-input-release.json",
-    "sha256": "e34bf7adc844edc317ae65fb5d90b2e796420d7a62cbb2b0618b988640a48b19"
+    "sha256": "e603f659ab80c5e6b31d1d13882a6239bf10a446ded97fddd4d34b849323fbbd"
   },
   "source": {
-    "input_fingerprint": "d6f0e5a7823cf8f374163794213952fd214d0595c8f52c7b2420445031c9e227",
-    "ref": "refs/heads/feat/openbsd-target",
+    "input_fingerprint": "a848f00719d1f772fd8f01c84edf55a11b2d15755a820fe2fa4c13ea5a25f086",
+    "ref": "refs/heads/upgrade/december-toolchain",
     "repository": "lukewilliamboswell/roc-platform-template-zig",
-    "sha": "231dc821199ccc41787569f2591b4e7e1b2cb713",
+    "sha": "9f78a3e786cac2aefeb49aa0ebc5fb89dc4fb428",
     "workflow": "lukewilliamboswell/roc-platform-template-zig/.github/workflows/linker-inputs.yml"
   },
   "targets": {
     "all": {
       "asset": "link-inputs-all.tar",
-      "sha256": "0695f13bb825c18bfc4c8613761a2e538b3a092e3924bf354df65c956cbcae37",
+      "sha256": "ebdda95cada1de2746b282e53e23122b4a68b579c87dbe48c915605230e50058",
       "size": 8448000
     }
   }

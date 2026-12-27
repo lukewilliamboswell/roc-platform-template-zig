@@ -1,13 +1,5 @@
 name: Nightly compatibility
 
-# Does the latest platform release still work with the latest Roc nightly? The
-# shared roc-automation workflow resolves that pair once, downloads the
-# release's roc-platform-template-zig-examples-<version>.zip, and on every
-# runner checks, builds and runs each archived example against the published
-# bundle, comparing its output with the archive's spec.json. One tracking
-# issue records a failure and the next pass closes it. This is early warning for
-# Roc's developers: the platform is built and released with the Roc release in
-# Blueprint.roc, so a failure here blocks neither pull requests nor releases.
 on:
   schedule:
     - cron: '23 14 * * *'
@@ -29,8 +21,38 @@ jobs:
     permissions:
       contents: read
       issues: write
-    uses: lukewilliamboswell/roc-automation/.github/workflows/nightly-compatibility.yml@c554614bc0fe370558c10845ba94e9ef355fe11e
+    uses: lukewilliamboswell/roc-automation/.github/workflows/release-compatibility.yml@5972e4b0211283afbe4dc159477dc81e0975ac76
     with:
-      nightly-tag: ${{ inputs.nightly-tag || '' }}
+      report-issue: false
+      roc-version: ${{ inputs.nightly-tag || 'latest-nightly' }}
       release-tag: ${{ inputs.release-tag || '' }}
       runners: '["ubuntu-22.04", "ubuntu-24.04-arm", "macos-15", "macos-15-intel", "windows-2022", "windows-2025"]'
+
+  # The shared workflow reports only for the latest versioned compiler.
+  # Use its verdict so incomplete evidence leaves the nightly issue untouched.
+  report:
+    needs: compatibility
+    if: always() && github.event_name == 'schedule' && !cancelled()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      issues: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-compatibility-summary-${{ github.run_attempt }}
+      - id: verdict
+        run: |
+          jq -er '
+            select(.selection.compiler | test("^nightly-[a-zA-Z0-9-]+$")) |
+            select(.selection.release | test("^[0-9]+[.][0-9]+[.][0-9]+$")) |
+            select(.report == "success" or .report == "failure" or .report == "none") |
+            "compiler=\(.selection.compiler)\nrelease=\(.selection.release)\nreport=\(.report)"
+          ' summary.json >> "$GITHUB_OUTPUT"
+      - uses: lukewilliamboswell/roc-automation/actions/compatibility-report@5972e4b0211283afbe4dc159477dc81e0975ac76
+        if: steps.verdict.outputs.report != 'none'
+        with:
+          title: The latest release fails on the latest Roc nightly
+          outcome: ${{ steps.verdict.outputs.report }}
+          roc-version: ${{ steps.verdict.outputs.compiler }}
+          release-tag: ${{ steps.verdict.outputs.release }}

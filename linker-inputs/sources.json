@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "version": "1.3.0",
-  "zig_version": "0.17.0",
+  "zig_version": "0.17.1",
   "runtime_sources": "../runtime/sources.json",
   "targets": {
     "linux": ["x64musl", "arm64musl"],

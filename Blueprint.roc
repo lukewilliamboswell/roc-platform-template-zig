@@ -14,7 +14,7 @@
 # The tasks run it as `roc-stable` for the scripts and as `roc` for the platform
 # and its examples. Nothing here uses a nightly: nightly.yml separately tests
 # the latest published platform with the latest one.
-app [config] { pf: platform "https://github.com/lukewilliamboswell/roc-blueprint/releases/download/0.15.0/5giAmGTfXJEHeG1gewGLv1fCGsF8cWowLJLkk7qij9di.tar.zst" }
+app [config] { pf: platform "https://github.com/lukewilliamboswell/roc-blueprint/releases/download/0.16.0/AaHvGQD7YiPWwCoFP2yodtMvyXCX7paXPngb6gCFCtG3.tar.zst" }
 
 import pf.Recipes
 
@@ -31,7 +31,7 @@ config = [
 			# dependencies: `roc-stable deps scripts/check_all.roc` lists them.
 			RocPackages([
 				"https://github.com/roc-lang/http/releases/download/1.0.0/6ZUwqYhCS8PU9Mo6MF7oV82ET2o7KYb57CLKDq4cq4sS.tar.zst",
-				"https://github.com/roc-lang/basic-cli/releases/download/0.28.1/7brgwR8YUqfeGrkdfF1V4GPPN7DnP7ftqub9KcrTEZtr.tar.zst",
+				"https://github.com/roc-lang/basic-cli/releases/download/0.29.0/9WyaGWRAjfxQYBS6Q1BkXR3F1mauDvLUzQDaQmLVAWWC.tar.zst",
 			]),
 			Expect(["git"]),
 		],
@@ -49,11 +49,11 @@ config = [
 				Fetch(
 					"zig",
 					|system| match system {
-						"x86_64-linux" => Mirrored(Archive("https://pkg.hexops.org/zig/zig-x86_64-linux-0.17.0.tar.xz", TarXz, "zig-x86_64-linux-0.17.0/zig"), ["https://ziglang.org/download/0.17.0/zig-x86_64-linux-0.17.0.tar.xz"])
-						"aarch64-linux" => Mirrored(Archive("https://pkg.hexops.org/zig/zig-aarch64-linux-0.17.0.tar.xz", TarXz, "zig-aarch64-linux-0.17.0/zig"), ["https://ziglang.org/download/0.17.0/zig-aarch64-linux-0.17.0.tar.xz"])
-						"aarch64-darwin" => Mirrored(Archive("https://pkg.hexops.org/zig/zig-aarch64-macos-0.17.0.tar.xz", TarXz, "zig-aarch64-macos-0.17.0/zig"), ["https://ziglang.org/download/0.17.0/zig-aarch64-macos-0.17.0.tar.xz"])
-						"x86_64-darwin" => Mirrored(Archive("https://pkg.hexops.org/zig/zig-x86_64-macos-0.17.0.tar.xz", TarXz, "zig-x86_64-macos-0.17.0/zig"), ["https://ziglang.org/download/0.17.0/zig-x86_64-macos-0.17.0.tar.xz"])
-						"x86_64-windows" => Mirrored(Archive("https://pkg.hexops.org/zig/zig-x86_64-windows-0.17.0.zip", Zip, "zig-x86_64-windows-0.17.0/zig.exe"), ["https://ziglang.org/download/0.17.0/zig-x86_64-windows-0.17.0.zip"])
+						"x86_64-linux" => Mirrored(Archive("https://pkg.hexops.org/zig/zig-x86_64-linux-0.17.1.tar.xz", TarXz, "zig-x86_64-linux-0.17.1/zig"), ["https://ziglang.org/download/0.17.1/zig-x86_64-linux-0.17.1.tar.xz"])
+						"aarch64-linux" => Mirrored(Archive("https://pkg.hexops.org/zig/zig-aarch64-linux-0.17.1.tar.xz", TarXz, "zig-aarch64-linux-0.17.1/zig"), ["https://ziglang.org/download/0.17.1/zig-aarch64-linux-0.17.1.tar.xz"])
+						"aarch64-darwin" => Mirrored(Archive("https://pkg.hexops.org/zig/zig-aarch64-macos-0.17.1.tar.xz", TarXz, "zig-aarch64-macos-0.17.1/zig"), ["https://ziglang.org/download/0.17.1/zig-aarch64-macos-0.17.1.tar.xz"])
+						"x86_64-darwin" => Mirrored(Archive("https://pkg.hexops.org/zig/zig-x86_64-macos-0.17.1.tar.xz", TarXz, "zig-x86_64-macos-0.17.1/zig"), ["https://ziglang.org/download/0.17.1/zig-x86_64-macos-0.17.1.tar.xz"])
+						"x86_64-windows" => Mirrored(Archive("https://pkg.hexops.org/zig/zig-x86_64-windows-0.17.1.zip", Zip, "zig-x86_64-windows-0.17.1/zig.exe"), ["https://ziglang.org/download/0.17.1/zig-x86_64-windows-0.17.1.zip"])
 						_ => Unavailable
 					},
 				),
@@ -69,8 +69,8 @@ config = [
 				Fetch(
 					"roc-docs",
 					|system| match system {
-						"x86_64-darwin" | "x86_64-windows" => Unavailable
-						_ => Recipes.file("https://github.com/lukewilliamboswell/roc-automation/releases/download/tools-0.14.0/roc-docs-{system}")(system)
+						"x86_64-darwin" => Unavailable
+						_ => Recipes.file("https://github.com/lukewilliamboswell/roc-automation/releases/download/tools-0.15.0/roc-docs-{system}")(system)
 					},
 				),
 			]),
@@ -105,4 +105,4 @@ config = [
 	Task("link-input-tests", [Use("scripts"), Run(["roc-stable", "test", "scripts/src/LinkInputs.roc"])]),
 ]
 
-release_package = Recipes.file("https://github.com/lukewilliamboswell/roc-automation/releases/download/tools-0.14.0/release-package-{system}")
+release_package = Recipes.file("https://github.com/lukewilliamboswell/roc-automation/releases/download/tools-0.15.0/release-package-{system}")
