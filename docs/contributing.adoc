@@ -37,7 +37,7 @@ blueprint run docs
 ----
 
 Use fresh bundle and release output directories. `release-test` needs neither Zig nor Nix. The host and packaging
-tasks fetch Zig 0.17.0 on all five systems and expect archive tools on PATH. `zig build test` prepares the native host and uses the shared examples
+tasks fetch Zig 0.17.1 on all five systems and expect archive tools on PATH. `zig build test` prepares the native host and uses the shared examples
 runner; run it inside `blueprint shell`.
 
 Blueprint supplies Roc 0.1.0 to every task, locally and in CI. To move to
@@ -45,6 +45,8 @@ another release, update `roc_version` in Blueprint.roc and the `roc` field of
 each script together, run `blueprint update` and `blueprint run glue -- --update`,
 then publish new xref:linker-inputs.adoc[linker inputs].
 
-`nightly.yml` tests the latest published platform against the latest Roc nightly
-and maintains one tracking issue. It gives Roc's developers early warning and
-does not block pull requests or releases.
+`release-compatibility.yml` and `nightly.yml` run the latest published examples
+daily on the latest versioned Roc release and nightly respectively. Each tracks
+failures in a separate issue. To reproduce a nightly failure, dispatch
+`nightly.yml` on main with the exact nightly and platform tags from the run
+summary. Neither workflow blocks pull requests or releases.
